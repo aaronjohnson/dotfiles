@@ -1,17 +1,25 @@
 #!/usr/bin/env bash
 # uplink — see and steer how this laptop reaches the internet, and get out of
-# a pickle by hand. Works offline; needs no sudo except pause/resume (polkit).
+# a pickle by hand. Works offline; needs no sudo.
 # The automatic side is phone-fallback (~/nixos/phone-fallback.nix); the
 # states and escape ladder are in ~/nixos/docs/uplinks.md.
 #
 #   uplink               status: what we're on, whether it has internet, the
 #                        phone tether, the fallback, and saved Wi-Fi in range
-#   uplink hotspot       join the phone's Wi-Fi hotspot now (turn it on first)
-#   uplink phone         bring up the Bluetooth tether now
 #   uplink skip          leave this Wi-Fi and stop auto-joining it (no files moved)
 #   uplink unskip NAME   let NAME auto-join again
-#   uplink pause|resume  stop/start the automatic fallback (until boot)
 #   uplink reset         the big hammer: drop the tether, Wi-Fi radio off and on
+#
+# Modes (the bar's right-click menu on the Wi-Fi widget runs these):
+#   uplink mode          print the current one: auto | hold | phone | quiet
+#   uplink auto          the fallback runs (Wi-Fi radio on); the normal mode
+#   uplink hold          fallback paused: stay on whatever link we're on
+#   uplink phone         hold, on the Bluetooth tether (Wi-Fi stays as it is)
+#   uplink hotspot       join the phone's Wi-Fi hotspot (stays in auto)
+#   uplink quiet         hold, tether down, Wi-Fi radio off: offline on purpose
+#   uplink pause|resume  same as hold | auto
+# Starting/stopping the fallback needs no password: a narrow polkit rule in
+# ~/nixos/phone-fallback.nix allows exactly that one unit.
 #
 # The hotspot's profile name comes from ~/.config/uplinks.env (HOTSPOT=...),
 # kept out of this public repo.
@@ -29,6 +37,14 @@ net_of() {   # "full" | "no internet" | "login page" | "unknown"
     *portal*) echo "login page" ;; *) echo unknown ;;
   esac
 }
+fallback_on() { systemctl is-active --quiet phone-fallback.timer; }
+mode() {
+  if fallback_on; then echo auto
+  elif [[ $(nmcli radio wifi) == disabled ]]; then echo quiet
+  elif bt_up; then echo phone
+  else echo hold; fi
+}
+hold() { fallback_on && systemctl stop phone-fallback.timer; }
 bt_up() { [[ -n $(nmcli -g GENERAL.STATE con show "$BT" 2>/dev/null) ]]; }
 age() { [[ -f $1 ]] && echo $(( $(date +%s) - $(stat -c %Y "$1") )) || echo -1; }
 
@@ -50,6 +66,7 @@ status() {
     else printf 'phone     standing by\n'; fi
   else printf 'phone     no %s profile (ops/phone-fallback-setup.sh)\n' "$BT"; fi
   printf 'fallback  %s\n' "$(systemctl is-active phone-fallback.timer)"
+  printf 'mode      %s\n' "$(mode)"
   printf 'internet  %s\n' "$(nmcli networking connectivity)"
   echo
   echo "saved Wi-Fi in range (higher priority wins; the fallback moves off a dead one to a higher one):"
@@ -72,7 +89,18 @@ case "${1:-status}" in
     [[ -n $HOTSPOT ]] || { echo "set HOTSPOT=... in ~/.config/uplinks.env" >&2; exit 1; }
     nmcli dev wifi rescan 2>/dev/null
     nmcli -w 30 con up "$HOTSPOT" ;;
-  phone) nmcli -w 30 con up "$BT" ;;
+  mode) mode ;;
+  auto|resume)
+    [[ $(nmcli radio wifi) == enabled ]] || nmcli radio wifi on
+    systemctl start phone-fallback.timer && echo "auto: fallback running" ;;
+  hold|pause) hold && echo "hold: fallback paused until 'uplink auto' or boot" ;;
+  phone)
+    hold
+    nmcli -w 30 con up "$BT" && echo "phone: on the Bluetooth tether, held ('uplink auto' to hand back)" ;;
+  quiet)
+    hold
+    bt_up && nmcli con down "$BT" >/dev/null
+    nmcli radio wifi off && echo "quiet: offline on purpose ('uplink auto' to come back)" ;;
   skip)
     here=$(nmcli -g GENERAL.CONNECTION dev show "$(wifi_dev)")
     [[ -n $here ]] || { echo "not on a Wi-Fi"; exit 1; }
@@ -82,12 +110,10 @@ case "${1:-status}" in
   unskip)
     [[ -n ${2:-} ]] || { echo "uplink unskip NAME" >&2; exit 1; }
     nmcli con modify "$2" connection.autoconnect yes && echo "'$2' may auto-join again" ;;
-  pause)  systemctl stop phone-fallback.timer && echo "fallback paused until boot (uplink resume)" ;;
-  resume) systemctl start phone-fallback.timer && echo "fallback running" ;;
   reset)
     bt_up && nmcli con down "$BT"
     nmcli radio wifi off; sleep 2; nmcli radio wifi on
     echo "Wi-Fi restarted; NetworkManager now joins the best saved network in range" ;;
-  -h|--help|help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) echo "uplink: unknown '$1' (uplink help)" >&2; exit 1 ;;
 esac

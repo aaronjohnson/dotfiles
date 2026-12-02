@@ -48,6 +48,15 @@ ShellRoot {
     // phone when Wi-Fi has no internet. Read on the same 20 s wifi tick.
     property string phoneState: ""       // "", off, standby, retry (just failed), active
     property string wifiNet: ""          // "", "no internet", "login page": the Wi-Fi's own check
+    // Uplink mode, as `uplink mode` reports it: auto (the fallback runs), hold
+    // (paused), phone (paused, on the tether), quiet (paused, Wi-Fi radio off).
+    // Anything but auto shows a chip, so a pause can't go unnoticed (2026-12-01:
+    // a script left the fallback paused and nothing on screen said so).
+    property bool fallbackOn: true
+    property bool wifiRadioOn: true
+    readonly property string uplinkMode: fallbackOn ? "auto" : !wifiRadioOn ? "quiet"
+                                       : phoneState === "active" ? "phone" : "hold"
+    property bool modeMenuOpen: false
 
     // ---- Sunrise / sunset ----
     // Calculated here from latitude/longitude (the standard sunrise equation,
@@ -1381,7 +1390,11 @@ ShellRoot {
     function parsePhone(text) {
         var a = text.split("@@T"), active = a[0];
         var b = (a.length > 1 ? a[1] : "").split("@@C"), conn = b.length > 1 ? b[1] : "";
+        var r = conn.split("@@R");
+        conn = r[0];
+        if (r.length > 1) root.wifiRadioOn = r[1].trim() !== "disabled";
         var t = b[0].trim().split(/\s+/);
+        if (text.trim() !== "") root.fallbackOn = t[0] === "active";
         var failed = t.length > 1 ? parseInt(t[1]) : 0;
         if (active.split("\n").some(function (l) { return l.trim() === "Pixel-BT"; }))
             root.phoneState = "active";
@@ -1449,7 +1462,8 @@ ShellRoot {
                   "systemctl is-active phone-fallback.timer; " +
                   "stat -c %Y /run/phone-fallback/last-fail 2>/dev/null; echo @@C; " +
                   "d=$(nmcli -t -f DEVICE,TYPE dev | awk -F: '$2==\"wifi\"{print $1; exit}'); " +
-                  "[ -n \"$d\" ] && nmcli -g GENERAL.IP4-CONNECTIVITY dev show \"$d\""]
+                  "[ -n \"$d\" ] && nmcli -g GENERAL.IP4-CONNECTIVITY dev show \"$d\"; " +
+                  "echo @@R; nmcli radio wifi"]
         stdout: StdioCollector {
             onStreamFinished: {
                 var pf = this.text.split("@@PF");
@@ -1489,6 +1503,23 @@ ShellRoot {
         id: wifiSwitcher
         command: ["nmcli", "connection", "up", root.wifiPartner]
         onExited: wifiReader.running = true
+    }
+
+    // Switches uplink mode from the right-click menu on the wifi widget.
+    // `uplink` lives in dotfiles/bin; pausing and resuming the fallback needs
+    // no password (narrow polkit rule in ~/nixos/phone-fallback.nix).
+    Process {
+        id: modeSetter
+        property string mode: ""
+        command: ["sh", "-c", "exec \"$HOME/dotfiles/bin/uplink\" \"$1\"", "_", mode]
+        onExited: wifiReader.running = true
+    }
+
+    // The mode menu closes by itself if left open.
+    Timer {
+        interval: 8000
+        running: root.modeMenuOpen
+        onTriggered: root.modeMenuOpen = false
     }
 
     Timer {
@@ -2010,15 +2041,42 @@ ShellRoot {
                   Text {
                     id: phoneChip
                     anchors.centerIn: parent
-                    text: root.phoneState === "active" ? "phone bt" : "phone away"
+                    text: root.phoneState !== "active" ? "phone away"
+                          : root.uplinkMode === "phone" ? "phone bt · held" : "phone bt"
                     color: root.phoneState === "active" ? root.c.bg : root.c.orange
                     font.pixelSize: 11
                     font.bold: root.phoneState === "active"
                   }
                 }
 
+                // Uplink mode, when it isn't auto: "hold" or "quiet" in an
+                // orange outline. (Phone mode shows on the phone chip above.)
+                Rectangle {
+                  anchors.verticalCenter: parent.verticalCenter
+                  visible: root.uplinkMode === "hold" || root.uplinkMode === "quiet"
+                  width: modeChip.implicitWidth + 8
+                  height: 16
+                  radius: 3
+                  color: "transparent"
+                  border.color: root.c.orange
+                  border.width: 1
+
+                  Text {
+                    id: modeChip
+                    anchors.centerIn: parent
+                    text: root.uplinkMode
+                    color: root.c.orange
+                    font.pixelSize: 11
+                  }
+                }
+
                 TapHandler {
                   onTapped: if (root.wifiPartner !== "" && !wifiSwitcher.running) wifiSwitcher.running = true
+                }
+
+                TapHandler {
+                  acceptedButtons: Qt.RightButton
+                  onTapped: root.modeMenuOpen = !root.modeMenuOpen
                 }
 
                 // Hovering refreshes the readings once, so the popup is current
@@ -2034,7 +2092,8 @@ ShellRoot {
                 anchor.edges: Edges.Bottom | Edges.Left
                 anchor.gravity: Edges.Bottom | Edges.Right
                 anchor.margins.top: 8
-                visible: wifiHover.hovered && (root.wifiSignal >= 0 || root.phoneState === "active")
+                visible: wifiHover.hovered && !root.modeMenuOpen
+                         && (root.wifiSignal >= 0 || root.phoneState === "active")
                 implicitWidth: popupText.implicitWidth + 24
                 implicitHeight: popupText.implicitHeight + 16
                 color: "transparent"
@@ -2070,7 +2129,72 @@ ShellRoot {
                       if (ph) out.push(ph);
                       if (root.wifiPartner !== "")
                         out.push("click: switch to " + (root.wifiPartner.endsWith("_6G") ? "6G" : "MLO"));
+                      out.push("right-click: uplink mode (now " + root.uplinkMode + ")");
                       return out.join("\n");
+                    }
+                  }
+                }
+              }
+
+              // Uplink mode menu: right-click the wifi widget. Each row runs
+              // `uplink <mode>`; the current mode is marked. Closes after 8 s.
+              PopupWindow {
+                anchor.item: wifiWidget
+                anchor.edges: Edges.Bottom | Edges.Left
+                anchor.gravity: Edges.Bottom | Edges.Right
+                anchor.margins.top: 8
+                visible: root.modeMenuOpen
+                implicitWidth: modeList.implicitWidth + 16
+                implicitHeight: modeList.implicitHeight + 12
+                color: "transparent"
+
+                Rectangle {
+                  anchors.fill: parent
+                  color: root.c.bg
+                  border.color: root.c.surface
+                  radius: 6
+
+                  Column {
+                    id: modeList
+                    anchors.centerIn: parent
+                    spacing: 2
+
+                    Repeater {
+                      model: [
+                        { m: "auto",    d: "fallback runs (normal)" },
+                        { m: "hold",    d: "stay on this link" },
+                        { m: "phone",   d: "Bluetooth tether, held" },
+                        { m: "hotspot", d: "join the phone's hotspot" },
+                        { m: "quiet",   d: "offline on purpose" }
+                      ]
+                      Rectangle {
+                        required property var modelData
+                        width: modeRow.implicitWidth + 12
+                        height: modeRow.implicitHeight + 6
+                        radius: 3
+                        color: rowHover.hovered ? root.c.surface : "transparent"
+
+                        Text {
+                          id: modeRow
+                          anchors.verticalCenter: parent.verticalCenter
+                          x: 6
+                          text: (root.uplinkMode === modelData.m ? "● " : "○ ")
+                                + modelData.m.padEnd(8) + modelData.d
+                          color: root.c.fg
+                          font.pixelSize: 12
+                          font.family: "monospace"
+                        }
+
+                        HoverHandler { id: rowHover }
+                        TapHandler {
+                          onTapped: {
+                            root.modeMenuOpen = false;
+                            if (modeSetter.running) return;
+                            modeSetter.mode = modelData.m;
+                            modeSetter.running = true;
+                          }
+                        }
+                      }
                     }
                   }
                 }
