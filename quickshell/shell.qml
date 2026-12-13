@@ -1492,7 +1492,7 @@ ShellRoot {
         }
     }
 
-    // Click the wifi widget to flip between a router's paired networks, worked
+    // The menu's last row flips between a router's paired networks, worked
     // out from the current name: "Home_MLO" <-> "Home_6G". No network names are
     // stored here. Each needs a saved NetworkManager profile with that name.
     property string wifiPartner: wifiSsid.endsWith("_MLO") ? wifiSsid.slice(0, -4) + "_6G"
@@ -1505,7 +1505,7 @@ ShellRoot {
         onExited: wifiReader.running = true
     }
 
-    // Switches uplink mode from the right-click menu on the wifi widget.
+    // Switches uplink mode from the click menu on the wifi widget.
     // `uplink` lives in dotfiles/bin; pausing and resuming the fallback needs
     // no password (narrow polkit rule in ~/nixos/phone-fallback.nix).
     Process {
@@ -2070,12 +2070,10 @@ ShellRoot {
                   }
                 }
 
+                // Any click (or two-finger tap) only opens the menu; nothing
+                // changes until a row in it is picked.
                 TapHandler {
-                  onTapped: if (root.wifiPartner !== "" && !wifiSwitcher.running) wifiSwitcher.running = true
-                }
-
-                TapHandler {
-                  acceptedButtons: Qt.RightButton
+                  acceptedButtons: Qt.LeftButton | Qt.RightButton
                   onTapped: root.modeMenuOpen = !root.modeMenuOpen
                 }
 
@@ -2127,17 +2125,16 @@ ShellRoot {
                                  standby: "○ phone: standing by over Bluetooth",
                                  off: "phone fallback off" }[root.phoneState];
                       if (ph) out.push(ph);
-                      if (root.wifiPartner !== "")
-                        out.push("click: switch to " + (root.wifiPartner.endsWith("_6G") ? "6G" : "MLO"));
-                      out.push("right-click: uplink mode (now " + root.uplinkMode + ")");
+                      out.push("mode: " + root.uplinkMode + "   (click for the menu)");
                       return out.join("\n");
                     }
                   }
                 }
               }
 
-              // Uplink mode menu: right-click the wifi widget. Each row runs
-              // `uplink <mode>`; the current mode is marked. Closes after 8 s.
+              // Uplink menu: click the wifi widget. The top line says where the
+              // laptop is in words; each mode row runs `uplink <mode>` (current
+              // one marked); the last row switches MLO <-> 6G. Closes after 8 s.
               PopupWindow {
                 anchor.item: wifiWidget
                 anchor.edges: Edges.Bottom | Edges.Left
@@ -2158,6 +2155,18 @@ ShellRoot {
                     id: modeList
                     anchors.centerIn: parent
                     spacing: 2
+
+                    Text {
+                      x: 6
+                      bottomPadding: 4
+                      text: (root.wifiSignal < 0 ? "wifi off" : root.wifiSsid)
+                            + " · " + (root.phoneState === "active" ? "on phone bt"
+                                       : root.wifiNet !== "" ? root.wifiNet : "internet ok")
+                            + " · " + root.uplinkMode
+                      color: root.c.dim
+                      font.pixelSize: 12
+                      font.family: "monospace"
+                    }
 
                     Repeater {
                       model: [
@@ -2193,6 +2202,33 @@ ShellRoot {
                             modeSetter.mode = modelData.m;
                             modeSetter.running = true;
                           }
+                        }
+                      }
+                    }
+
+                    // Band switch, only on a paired network (_MLO / _6G).
+                    Rectangle {
+                      visible: root.wifiPartner !== ""
+                      width: bandRow.implicitWidth + 12
+                      height: bandRow.implicitHeight + 6
+                      radius: 3
+                      color: bandHover.hovered ? root.c.surface : "transparent"
+
+                      Text {
+                        id: bandRow
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: 6
+                        text: "⇄ " + "switch".padEnd(8) + "to " + root.wifiPartner
+                        color: root.c.fg
+                        font.pixelSize: 12
+                        font.family: "monospace"
+                      }
+
+                      HoverHandler { id: bandHover }
+                      TapHandler {
+                        onTapped: {
+                          root.modeMenuOpen = false;
+                          if (!wifiSwitcher.running) wifiSwitcher.running = true;
                         }
                       }
                     }

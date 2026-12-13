@@ -10,7 +10,7 @@
 #   uplink unskip NAME   let NAME auto-join again
 #   uplink reset         the big hammer: drop the tether, Wi-Fi radio off and on
 #
-# Modes (the bar's right-click menu on the Wi-Fi widget runs these):
+# Modes (the bar's click menu on the Wi-Fi widget runs these):
 #   uplink mode          print the current one: auto | hold | phone | quiet
 #   uplink auto          the fallback runs (Wi-Fi radio on); the normal mode
 #   uplink hold          fallback paused: stay on whatever link we're on
