@@ -1832,11 +1832,16 @@ ShellRoot {
                   property bool muted: root.sink && root.sink.audio ? root.sink.audio.muted : false
                   property real level: root.sink && root.sink.audio ? root.sink.audio.volume : 0
 
+                  // Muted says so plainly, in orange: a dim icon went unnoticed
+                  // (2026-12-13, a game's narration playing into a muted sink).
                   Text {
-                    text: (volWidget.muted ? "🔇 " : volWidget.level < 0.34 ? "🔈 " : volWidget.level < 0.67 ? "🔉 " : "🔊 ")
-                          + Math.round(volWidget.level * 100) + "%"
-                    color: volWidget.muted ? root.c.dim : root.c.violet
+                    text: volWidget.muted
+                          ? "🔇 MUTED " + Math.round(volWidget.level * 100) + "%"
+                          : (volWidget.level < 0.34 ? "🔈 " : volWidget.level < 0.67 ? "🔉 " : "🔊 ")
+                            + Math.round(volWidget.level * 100) + "%"
+                    color: volWidget.muted ? root.c.orange : root.c.violet
                     font.pixelSize: 13
+                    font.bold: volWidget.muted
                   }
                   Rectangle {
                     width: parent.width
@@ -1847,7 +1852,7 @@ ShellRoot {
                       width: parent.width * Math.min(1, volWidget.level)
                       height: 2
                       radius: 1
-                      color: volWidget.muted ? root.c.dim : root.c.violet
+                      color: volWidget.muted ? root.c.orange : root.c.violet
                     }
                   }
 
