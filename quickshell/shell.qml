@@ -2124,7 +2124,8 @@ ShellRoot {
                                  + (l.active ? "  " + root.wifiWidth + " MHz wide" : "  idle"));
                       }
                       if (root.wifiSignal < 0) out = ["wifi offline"];
-                      if (root.wifiNet !== "") out.push("wifi: " + root.wifiNet);
+                      if (root.wifiNet !== "") out.push("wifi: " + root.wifiNet
+                          + (root.wifiNet === "login page" ? "   (menu: sign in)" : ""));
                       var ph = { active: "● phone: on its Bluetooth tether (slow)",
                                  retry: "○ phone: not reachable, retrying in 5 min",
                                  standby: "○ phone: standing by over Bluetooth",
@@ -2171,6 +2172,36 @@ ShellRoot {
                       color: root.c.dim
                       font.pixelSize: 12
                       font.family: "monospace"
+                    }
+
+                    // Wi-Fi login page waiting: open captive-browser (`uplink portal`),
+                    // which reaches it over the Wi-Fi even with the tether up.
+                    Rectangle {
+                      visible: root.wifiNet === "login page"
+                      width: portalRow.implicitWidth + 12
+                      height: portalRow.implicitHeight + 6
+                      radius: 3
+                      color: portalHover.hovered ? root.c.surface : "transparent"
+
+                      Text {
+                        id: portalRow
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: 6
+                        text: "→ " + "sign in".padEnd(8) + "open the Wi-Fi login page"
+                        color: root.c.fg
+                        font.pixelSize: 12
+                        font.family: "monospace"
+                      }
+
+                      HoverHandler { id: portalHover }
+                      TapHandler {
+                        onTapped: {
+                          root.modeMenuOpen = false;
+                          if (modeSetter.running) return;
+                          modeSetter.mode = "portal";
+                          modeSetter.running = true;
+                        }
+                      }
                     }
 
                     Repeater {

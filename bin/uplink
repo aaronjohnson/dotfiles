@@ -9,6 +9,9 @@
 #   uplink skip          leave this Wi-Fi and stop auto-joining it (no files moved)
 #   uplink unskip NAME   let NAME auto-join again
 #   uplink reset         the big hammer: drop the tether, Wi-Fi radio off and on
+#   uplink portal        sign in to a Wi-Fi login page (plane, hotel, cafe): a
+#                        throwaway Chrome that goes out only over the Wi-Fi, so
+#                        it works with the tether up (captive-portal.nix)
 #
 # Modes (the bar's click menu on the Wi-Fi widget runs these):
 #   uplink mode          print the current one: auto | hold | phone | quiet
@@ -68,6 +71,8 @@ status() {
   printf 'fallback  %s\n' "$(systemctl is-active phone-fallback.timer)"
   printf 'mode      %s\n' "$(mode)"
   printf 'internet  %s\n' "$(nmcli networking connectivity)"
+  [[ -n $here && $(net_of "$dev") == "login page" ]] &&
+    printf '\n%s wants a sign-in: uplink portal (or the bar menu: sign in)\n' "$here"
   echo
   echo "saved Wi-Fi in range (higher priority wins; the fallback moves off a dead one to a higher one):"
   local seen line name f
@@ -114,6 +119,12 @@ case "${1:-status}" in
     bt_up && nmcli con down "$BT"
     nmcli radio wifi off; sleep 2; nmcli radio wifi on
     echo "Wi-Fi restarted; NetworkManager now joins the best saved network in range" ;;
-  -h|--help|help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//' ;;
+  portal)
+    command -v captive-browser >/dev/null ||
+      { echo "no captive-browser (~/nixos/captive-portal.nix not switched in yet)" >&2; exit 1; }
+    # Detached, so the bar's menu (and this shell) aren't held while it's open.
+    setsid -f captive-browser >/dev/null 2>&1
+    echo "portal: sign-in window opening; close it when done" ;;
+  -h|--help|help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) echo "uplink: unknown '$1' (uplink help)" >&2; exit 1 ;;
 esac
