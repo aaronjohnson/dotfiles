@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
+import Quickshell.Bluetooth
 
 ShellRoot {
     id: root
@@ -1816,6 +1817,24 @@ ShellRoot {
                   text: "⚠"
                   color: root.c.orange
                   font.pixelSize: 13
+                }
+              }
+
+              // ---- Earbuds and headphones: charge of each connected one ----
+              // BlueZ pushes the level over D-Bus, so nothing polls. One figure
+              // per device (the buds don't split left, right and case here).
+              Repeater {
+                model: Bluetooth.devices
+
+                Text {
+                  required property var modelData
+                  property int pct: Math.round(modelData.battery * 100)
+                  anchors.verticalCenter: parent.verticalCenter
+                  visible: modelData.connected && modelData.batteryAvailable
+                           && String(modelData.icon).indexOf("audio-") === 0
+                  text: "🎧 " + pct + "%"
+                  color: pct < 20 ? root.c.orange : root.c.violet
+                  font.pixelSize: 14
                 }
               }
 
