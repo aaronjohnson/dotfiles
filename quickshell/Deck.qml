@@ -451,7 +451,7 @@ Scope {
                 anchors.fill: parent
                 color: deck.theme.bg
                 opacity: 0
-                Component.onCompleted: opacity = 0.18     // a tint: the desktop stays in view
+                Component.onCompleted: opacity = 0.34     // a tint: the desktop stays in view
                 Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                 MouseArea { anchors.fill: parent; onClicked: deck.hide() }
             }
@@ -462,7 +462,7 @@ Scope {
                 width: parent.width - (win.narrow ? 40 : 100)
                 height: parent.height - (win.narrow ? 40 : 100)
                 radius: 10
-                color: Qt.alpha(deck.theme.surface, 0.28)     // glass: see the desktop while thinking
+                color: Qt.alpha(deck.theme.surface, 0.52)     // glass: see the desktop while thinking
                 border.width: 1
                 border.color: Qt.alpha(deck.theme.dim, 0.6)
                 opacity: 0
@@ -777,7 +777,7 @@ Scope {
                     Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                     Behavior on opacity { NumberAnimation { duration: 220 } }
                     radius: 10
-                    color: Qt.alpha(deck.theme.bg, 0.48)     // the densest surface, still glass: it is what you read
+                    color: Qt.alpha(deck.theme.bg, 0.72)     // the densest surface, still glass: it is what you read
                     border.width: deck.auto || deck.busyRepo !== "" ? 2 : 1
                     border.color: deck.auto || deck.nextStep || deck.busyRepo !== "" ? deck.theme.violet : deck.theme.muted
 
@@ -956,7 +956,7 @@ Scope {
                     anchors { bottom: parent.bottom; left: leftSide.right; right: rightSide.left; margins: 16; bottomMargin: 22 }
                     visible: !win.narrow
                     radius: 8
-                    color: Qt.alpha(deck.theme.bg, 0.20)
+                    color: Qt.alpha(deck.theme.bg, 0.40)
                     height: win.narrow ? 0 : (panel.height - rule.y) * 0.22
 
                     Text {
@@ -1044,7 +1044,7 @@ Scope {
                                     height: Math.max(tilesArea.tileH, tileCol.implicitHeight + 24)
                                     clip: true
                                     radius: 8
-                                    color: r.active ? Qt.alpha(deck.theme.bg, 0.26) : "transparent"
+                                    color: r.active ? Qt.alpha(deck.theme.bg, 0.46) : "transparent"
                                     // the tile the NEXT question is about
                                     readonly property bool isNext: !!deck.nextStep && deck.nextStep.repo === r.path
                                     border.width: busy || isNext ? 2 : 1
