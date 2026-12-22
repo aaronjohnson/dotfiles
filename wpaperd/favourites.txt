@@ -2,3 +2,4 @@
 # ~/Pictures/walls/lofi (see lofi.txt). Super+Alt+W flags the picture on screen (bin/wall-fav).
 Fantasy-Japanese-Street.png
 Street-2.png
+wallhaven-wq59xx.jpg

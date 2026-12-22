@@ -10,7 +10,8 @@ import Quickshell.Hyprland
 // terminal is left behind. A URL already on the clipboard is filled in. Below: pinned
 // sites (~/.config/open-url/pinned.txt, kept out of the repo), most-visited hosts and the browser's recent
 // pages, from Epiphany's history. Typing filters all three; Up/Down pick, Enter opens
-// the pick (or the typed text when nothing is picked), Esc closes.
+// the pick (or the typed text when nothing is picked), Esc closes. Shift+Enter opens it
+// in the other browser (Chrome, or Epiphany for a site that defaults to Chrome).
 Scope {
     id: op
     required property var theme
@@ -49,13 +50,15 @@ Scope {
     }
     function hide() { open = false; }
 
-    function go(target) {
+    // other: the browser the default rule did not pick (Shift+Enter). The default is
+    // Epiphany, or Chrome for the sites in bin/open-url's CHROME_ONLY.
+    function go(target, other) {
         const t = (target || "").trim();
         if (!t) return;
         hide();
-        Quickshell.execDetached([tool, t]);
+        Quickshell.execDetached(other ? [tool, "--other", t] : [tool, t]);
     }
-    function enter() { go(sel >= 0 ? choices[sel] : query); }
+    function enter(other) { go(sel >= 0 ? choices[sel] : query, other); }
     function move(n) {
         const len = choices.length;
         if (!len) return;
@@ -174,7 +177,7 @@ Scope {
                     theme: op.theme
                     title: "Open"
                     detail: "Super+O"
-                    hint: "Enter open · ↑↓ pick · Esc close · words search"
+                    hint: "Enter open · Shift+Enter other browser · ↑↓ pick · Esc close"
                 }
 
                 // input line
@@ -206,7 +209,7 @@ Scope {
                         onTextChanged: { if (text !== op.query) { op.query = text; op.sel = -1; } }
                         Keys.onPressed: event => {
                             if (event.key === Qt.Key_Escape) op.hide();
-                            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) op.enter();
+                            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) op.enter(!!(event.modifiers & Qt.ShiftModifier));
                             else if (event.key === Qt.Key_Down || (event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier))) op.move(1);
                             else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) op.move(-1);
                             else return;

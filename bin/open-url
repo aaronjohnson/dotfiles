@@ -3,6 +3,8 @@
 
     open-url https://example.org     open it (new tab in a running Epiphany, else a new one;
                                       the sites in CHROME_ONLY open in Chrome instead)
+    open-url --other https://…        the other browser: Chrome where Epiphany is the
+                                      default, Epiphany for a CHROME_ONLY site
     open-url example.org/path         bare host: https:// is added
     open-url some words               anything else: a web search
     open-url --list                   JSON for the Super+O popup (OpenPopup.qml):
@@ -63,10 +65,12 @@ def needs_chrome(url):
     return any(host == h or host.endswith("." + h) for h in CHROME_ONLY)
 
 
-def open_url(text):
+def open_url(text, other=False):
     url = normalise(text)
     # Both browsers open a URL as a new tab in their running window (--new-window is opt-in)
     chrome = needs_chrome(url)
+    if other:   # the browser the default rule did not pick
+        chrome = not chrome
     cmd = ["google-chrome-stable" if chrome else "epiphany", url]
     browser_class = CHROME_CLASS if chrome else BROWSER_CLASS
     # setsid + no stdio: the browser is not a child of whoever called us (a terminal can close)
@@ -151,7 +155,10 @@ def main():
         recent, hosts, top = history()
         print(json.dumps({"pinned": pinned(), "top": top, "hosts": hosts, "recent": recent}))
         return
-    open_url(" ".join(args))
+    other = args[0] == "--other"
+    if other:
+        args = args[1:]
+    open_url(" ".join(args), other)
 
 
 if __name__ == "__main__":

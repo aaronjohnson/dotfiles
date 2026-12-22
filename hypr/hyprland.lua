@@ -126,6 +126,7 @@ hl.on("hyprland.start", function ()
   hl.exec_cmd("wpaperd -d")  -- wallpaper: anime/lofi night, a new one every 30 min (~/.config/wpaperd)
   hl.exec_cmd("~/dotfiles/bin/auto-brightness")  -- screen follows the light sensor (Super+F8 toggles)
   hl.exec_cmd("~/dotfiles/bin/privacy-notify")   -- notify when the mic privacy switch moves
+  hl.exec_cmd("~/dotfiles/bin/kill-ring --watch") -- clipboard history for Super+Y (cliphist)
 end)
 
 
@@ -422,7 +423,8 @@ hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("qs ipc call open toggle"), { descrip
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("~/dotfiles/bin/otr"), { description = "Apps: Old-time radio: pick a show, hear a random episode" })
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("wpaperctl next"), { description = "Ours: Next wallpaper" })
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("wpaperctl previous"), { description = "Ours: Previous wallpaper" })
-hl.bind(mainMod .. " + ALT + W", hl.dsp.exec_cmd("~/dotfiles/bin/wall-fav"), { description = "Ours: Flag this wallpaper as a favourite (again: unflag)" })
+hl.bind(mainMod .. " + ALT + W", hl.dsp.exec_cmd("~/dotfiles/bin/wall-fav"), { description = "Ours: Flag this wallpaper as a favourite" })
+hl.bind(mainMod .. " + ALT + SHIFT + W", hl.dsp.exec_cmd("~/dotfiles/bin/wall-fav --remove"), { description = "Ours: Unflag this wallpaper" })
 
 -- Alt+C / Alt+V copy and paste in any window (Chromebook/Mac habit). Terminals use
 -- Ctrl+Shift+C/V for copy/paste, since Ctrl+C there means "interrupt".
@@ -435,6 +437,10 @@ local function clip(key)
 end
 hl.bind("ALT + C", clip("C"), { description = "Ours: Copy (in any window)" })
 hl.bind("ALT + V", clip("V"), { description = "Ours: Paste (in any window)" })
+-- Super+Y: the kill ring (bin/kill-ring). A menu of earlier copies; the pick is pasted.
+hl.bind(mainMod .. " + Y", hl.dsp.exec_cmd("~/dotfiles/bin/kill-ring"), { description = "Ours: Yank an earlier copy (clipboard history)" })
+hl.bind(mainMod .. " + SHIFT + Y", hl.dsp.exec_cmd("~/dotfiles/bin/kill-ring --clear"), { description = "Ours: Clear the clipboard history" })
+hl.bind(mainMod .. " + CTRL + Y", hl.dsp.exec_cmd("~/dotfiles/bin/kill-ring --forget"), { description = "Ours: Forget one copy from the clipboard history" })
 
 -- Super+F1: Claude Code in a new terminal.
 hl.bind(mainMod .. " + F1", hl.dsp.exec_cmd(terminal .. " --title Claude claude"), { description = "Ours: Claude Code" })

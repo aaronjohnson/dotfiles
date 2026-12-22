@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # wall-fav: flag the wallpaper on screen as a favourite (Super+Alt+W).
 #   Adds its file name to ~/dotfiles/wpaperd/favourites.txt, once, and says so in a
-#   notification. Run it again on the same picture to take the flag off.
+#   notification. Pressing it again is safe: it says "Already a favourite".
+#   wall-fav --remove (Super+Alt+Shift+W) takes the flag off.
 #   The list is a plain text file in the dotfiles repo: commit it when you like.
 set -euo pipefail
 list=~/dotfiles/wpaperd/favourites.txt
@@ -10,10 +11,16 @@ out="$(hyprctl monitors | awk '/^Monitor /{m=$2} /focused: yes/{print m; exit}')
 name="$(basename "$(wpaperctl get-wallpaper "$out")")"
 [ -n "$name" ] || { notify-send "Wallpaper" "Could not tell which picture is showing"; exit 1; }
 touch "$list"
-if grep -qxF "$name" "$list"; then
-  grep -vxF "$name" "$list" >"$list.tmp" || true
-  mv "$list.tmp" "$list"
-  notify-send "Wallpaper" "Flag removed: $name"
+if [ "${1:-}" = "--remove" ]; then
+  if grep -qxF "$name" "$list"; then
+    grep -vxF "$name" "$list" >"$list.tmp" || true
+    mv "$list.tmp" "$list"
+    notify-send "Wallpaper" "Flag removed: $name"
+  else
+    notify-send "Wallpaper" "Not a favourite: $name"
+  fi
+elif grep -qxF "$name" "$list"; then
+  notify-send "Wallpaper" "Already a favourite: $name"
 else
   echo "$name" >>"$list"
   notify-send "Wallpaper" "Favourite: $name"

@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# kill-ring: a clipboard history for Hyprland, after the Emacs kill ring.
+#
+#   kill-ring           Super+Y: a tofi menu of what was copied, newest first. Type to
+#                       filter, Enter to pick. The pick becomes the clipboard again and is
+#                       pasted into the window you were in (like C-y after M-y).
+#   kill-ring --pick    the same, without the paste: it only becomes the clipboard
+#   kill-ring --forget  Super+Ctrl+Y: the same menu, but the pick is deleted from the
+#                       history. It reopens until Esc, so several can go in a row.
+#   kill-ring --clear   Super+Shift+Y: forget the whole history
+#   kill-ring --watch   record every copy. Hyprland starts this at login.
+#   kill-ring --store   what --watch runs for each copy: keeps it unless it looks secret
+#
+# The history is cliphist's (~/.cache/cliphist/db): the last 750 copies, text and
+# images, kept across reboots.
+#
+# Secrets are left out on purpose, and the rule is lossy: better to drop a harmless
+# copy than to keep a password. A copy is not recorded when
+#   - the program that copied it marked it secret (password managers do), or
+#   - it carries a known token shape (GitHub, GitLab, Anthropic, OpenAI, AWS, Google,
+#     Slack, Stripe, a JWT, a private key block), or
+#   - it is one word of 12 to 128 characters that mixes at least three of lower case,
+#     upper case, digits and symbols, and is not a URL, path or e-mail address.
+#     The marks of file names, identifiers and settings ( . _ - / : = , ) are not symbols.
+# So an all-lower-case passphrase is kept, and a CamelCase name with a digit is dropped.
+# A short notice says so, without the text. It is still on the clipboard to paste.
+set -euo pipefail
+
+paste() {
+  # Terminals paste with Ctrl+Shift+V, everything else with Ctrl+V (as Alt+V does).
+  sleep 0.15   # let the menu close and the old window take focus back
+  hyprctl eval 'local w = hl.get_active_window()
+    local t = w and (w.class == "kitty" or w.class == "foot" or w.class == "Alacritty")
+    hl.dispatch(hl.dsp.send_shortcut({ mods = t and "CTRL SHIFT" or "CTRL", key = "V" }))' >/dev/null
+}
+
+# Exit 0 when the text on stdin looks like a secret. The rules are in the header.
+looks_secret() {
+  python3 -c '
+import re, sys
+t = sys.stdin.read().strip()
+shapes = (r"gh[pousr]_[A-Za-z0-9]{30,}", r"github_pat_[A-Za-z0-9_]{30,}", r"glpat-[A-Za-z0-9_-]{20,}",
+          r"sk-ant-[A-Za-z0-9_-]{20,}", r"sk-[A-Za-z0-9_-]{32,}", r"(AKIA|ASIA)[0-9A-Z]{16}",
+          r"AIza[0-9A-Za-z_-]{35}", r"xox[abprs]-[A-Za-z0-9-]{10,}", r"[sr]k_(live|test)_[A-Za-z0-9]{20,}",
+          r"eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}",
+          r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
+if any(re.search(s, t) for s in shapes):
+    sys.exit(0)
+if re.fullmatch(r"\S{12,128}", t) and not re.match(r"([a-z][a-z0-9+.-]*://|/|~/|\./|[\w.+-]+@[\w-]+\.)", t, re.I):
+    kinds = sum(bool(re.search(p, t)) for p in ("[a-z]", "[A-Z]", "[0-9]", "[^A-Za-z0-9._/:=,-]"))
+    if kinds >= 3:
+        sys.exit(0)
+sys.exit(1)
+'
+}
+
+case "${1:-}" in
+  --watch)
+    wl-paste --type text --watch "$0" --store &
+    wl-paste --type image --watch cliphist store &
+    wait
+    ;;
+  --store)
+    data="$(cat)"
+    if wl-paste --list-types 2>/dev/null | grep -qx 'x-kde-passwordManagerHint' \
+        && [ "$(wl-paste --type x-kde-passwordManagerHint 2>/dev/null)" = secret ]; then
+      notify-send -t 2500 "Kill ring" "Not recorded: marked secret by the program"
+    elif printf '%s' "$data" | looks_secret; then
+      notify-send -t 2500 "Kill ring" "Not recorded: looks like a password or token"
+    else
+      printf '%s' "$data" | cliphist store
+    fi
+    ;;
+  --forget)
+    scheme="$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)"
+    case "$scheme" in *light*) colours=solarized-light ;; *) colours=solarized-dark ;; esac
+    while pick="$(cliphist list | tofi --include "$HOME/.config/tofi/$colours.conf" \
+        --prompt-text "forget: " --placeholder-text "delete a copy from the history · Esc when done" \
+        --num-results 14 --width 1100 --height 520)" && [ -n "$pick" ]; do
+      printf '%s\n' "$pick" | cliphist delete
+    done
+    ;;
+  --clear)
+    cliphist wipe
+    notify-send "Kill ring" "History cleared"
+    ;;
+  ""|--pick)
+    scheme="$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)"
+    case "$scheme" in *light*) colours=solarized-light ;; *) colours=solarized-dark ;; esac
+    # cliphist lists "id<TAB>preview". The id picks the entry; tofi shows the whole line.
+    pick="$(cliphist list | tofi --include "$HOME/.config/tofi/$colours.conf" \
+      --prompt-text "yank: " --placeholder-text "pick an earlier copy" \
+      --num-results 14 --width 1100 --height 520)" || exit 0
+    [ -n "$pick" ] || exit 0
+    printf '%s' "$pick" | cliphist decode | wl-copy
+    [ "${1:-}" = "--pick" ] || paste
+    ;;
+  *)
+    sed -n '2,26p' "$0"; exit 1 ;;
+esac
