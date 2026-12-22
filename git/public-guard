@@ -21,7 +21,7 @@ What it looks for:
   - terms from ~/.config/git/private-terms.txt (private, outside every repo): one per line,
     '#' comments. A term with a capital letter matches that case only (so "Don" doesn't
     catch "don't"); an all-lowercase term matches any case; "re:<regex>" is a regex.
-  - email addresses, except noreply / example ones.
+  - email addresses, except noreply / example ones, and git@host:owner/repo remotes.
 In ship mode (paths), ~/.config/git/private-allow.txt can permit listed terms under a path
 prefix of one repo (see allowed()); never an email address.
 """
@@ -38,6 +38,9 @@ TERMS = Path.home() / ".config/git/private-terms.txt"
 TTL = 86400
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 EMAIL_OK = re.compile(r"(noreply|no-reply|example\.(com|org|net)|localhost|\.local$|users\.noreply\.github\.com)", re.I)
+# The scp-style git remote: the fixed user "git", a host, a colon, then owner/repo. Only that
+# exact shape passes; someone@host:path is still an address and is still reported.
+GIT_REMOTE = re.compile(r"git@[\w-]+(\.[\w-]+)+:[\w.~-]+/[\w.~/-]+")
 
 
 def git(*args):
@@ -112,6 +115,8 @@ def scan(lines, pats):
             if rx.search(text):
                 hits.append((where, name, text))
         for m in EMAIL.finditer(text):
+            if GIT_REMOTE.match(text, m.start()):
+                continue                     # git@host:owner/repo is an address of a repo, not of a person
             if not EMAIL_OK.search(m.group(0)):
                 hits.append((where, "email " + m.group(0), text))
     return hits
