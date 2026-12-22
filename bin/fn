@@ -5,8 +5,10 @@
 #   fn nrb              INTEL_DEBUG=no-resource-barrier
 #   fn cap              INTEL_DEBUG=capture-all,noccs,nohiz   (a full GPU dump that replays)
 #   fn FLAGS            INTEL_DEBUG=FLAGS, any comma list (see Mesa's docs/envvars.rst)
-#   fn --mesa DIR ...   also use the Vulkan driver of another Mesa build: DIR is its
-#                       store path, the one holding share/vulkan/icd.d/
+#   fn main             the Vulkan driver from Mesa main, no other switch
+#   fn main nrb         the same, with a switch as well
+#   fn --mesa DIR ...   the Vulkan driver of any other Mesa build: DIR is its store
+#                       path, the one holding share/vulkan/icd.d/
 #
 # The switches only reach the game if the launcher is started with them, so quit a
 # running launcher first. Each start is noted in ~/nixos/ops/log/fn.log with the
@@ -17,12 +19,15 @@ mesa=""
 if [ "${1:-}" = "--mesa" ]; then
   mesa="${2:?fn --mesa needs a store path}"
   shift 2
+elif [ "${1:-}" = "main" ]; then
+  mesa="$HOME/.local/share/eac-reports/mesa-main-driver"   # built by ~/nixos/ops/mesa-main-driver.sh
+  shift
 fi
 case "${1:-}" in
   "")  flags="" ;;
   nrb) flags="no-resource-barrier" ;;
   cap) flags="capture-all,noccs,nohiz" ;;
-  -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+  -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
   *)   flags="$1" ;;
 esac
 
