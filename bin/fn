@@ -11,8 +11,8 @@
 #   fn --mesa DIR ...   the Vulkan driver of any other Mesa build: DIR is its store
 #                       path, the one holding share/vulkan/icd.d/
 #
-# The switches only reach the game if the launcher is started with them, so quit a
-# running launcher first. Each start is noted in ~/nixos/ops/log/fn.log with the
+# The switches only reach the game if the launcher is started with them. A running
+# launcher is restarted for you; a running game is left alone and fn stops. Each start is noted in ~/nixos/ops/log/fn.log with the
 # kernel, so the runbook can say what was tried when. Runbook: ~/nixos/docs/fortnite-eac.md
 set -euo pipefail
 
@@ -43,9 +43,17 @@ case "$(uname -r)" in
   *eac*) ;;
   *) echo "fn: this is not the game boot ($(uname -r)). Fortnite needs: sudo eac-boot" >&2 ;;
 esac
-if pgrep -x EpicGamesLaunch >/dev/null; then
-  echo "fn: the launcher is already running. Quit it first, or the switches will not apply." >&2
-  exit 1
+# The switches only apply to a launcher started with them. So a running launcher is
+# restarted, unless the game itself is up: then stop and say so.
+if pid="$(pgrep -x EpicGamesLaunch | head -1)" && [ -n "$pid" ]; then
+  if pgrep -f 'FortniteClient-Win64' >/dev/null; then
+    echo "fn: Fortnite is running. Quit the game first." >&2
+    exit 1
+  fi
+  echo "fn: restarting the launcher so the switches apply"
+  kill -TERM "$pid"
+  for _ in $(seq 1 20); do [ -d "/proc/$pid" ] || break; sleep 0.5; done
+  [ -d "/proc/$pid" ] && { echo "fn: the launcher did not quit. Close it by hand." >&2; exit 1; }
 fi
 
 if [ -n "$mesa" ]; then

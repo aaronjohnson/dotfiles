@@ -15,11 +15,13 @@
 # release: publish the GitHub release for the tag in REPO/.git/RELEASE_PENDING (written when
 # Bump tags one), titled and noted from the CHANGELOG (`misra release-notes`).
 # LAND_YES=1 answers every question yes and skips the "press Enter" pauses.
-# Without a terminal on stdin it behaves as if LAND_YES=1 were set: "!land" in Claude Code
-# commits every draft, switches (the polkit password prompt still appears) and pushes ~/nixos.
+# Without a terminal on stdin ("!land" in Claude Code) it commits every draft and stops there:
+# the change is queued. It does not switch or push; those are land switch and land push REPO.
 set -u
 # No terminal to ask in (Claude Code's "!land", a pipe): typing the command is the yes.
-[[ -t 0 ]] || export LAND_YES="${LAND_YES:-1}"
+# In that mode land only commits: it queues the change. The switch and the push stay
+# their own commands (land switch, land push REPO), so a bare "!land" never rebuilds.
+if [[ ! -t 0 && -z "${LAND_YES:-}" ]]; then export LAND_YES=1 LAND_QUEUE=1; fi
 notify() {
   [[ -n "${LAND_YES:-}" ]] && return   # the deck shows the result on the tile; no pile of cards
   set -- "$1" "$(date +%H:%M) · $2" "${3:-6000}"   # timestamp every notification
@@ -143,6 +145,12 @@ needs_switch() {
 # Offer a switch if it would change something; return 0 if switched or already running.
 offer_switch() {
   local prompt="$1" state
+  # The game boot refuses a switch (it would put the regular system on the game kernel).
+  # Skip the build and the question there; the commit can still be pushed.
+  if [[ "$(uname -r)" == *eac* ]]; then
+    echo "Game boot: no switch here. It will be offered after a normal boot."
+    return 0
+  fi
   needs_switch; state=$?
   case $state in
     1) echo "The running system is already this configuration: nothing to switch."; return 0 ;;
@@ -211,13 +219,18 @@ for r in "${others[@]}"; do
   [[ "$r" == "$nixos" ]] && continue
   has_draft "$r" || continue
   work=1
-  if commit_repo "$r" && [[ -n "${inputs[$r]:-}" ]]; then bump_nixos "$r" "${inputs[$r]}"; fi
+  if commit_repo "$r" && [[ -n "${inputs[$r]:-}" ]]; then
+    if [[ -n "${LAND_QUEUE:-}" ]]; then echo "Queued: ${r/#"$HOME"/\~} is a ~/nixos input. Bump it when you want: land bump $r"
+    else bump_nixos "$r" "${inputs[$r]}"; fi
+  fi
 done
 if has_draft "$nixos"; then work=1; commit_repo "$nixos"; fi
 
 if [[ "$(git -C "$nixos" rev-parse HEAD)" != "$start_head" ]]; then
   echo
-  if offer_switch "Switch to the new ~/nixos now?"; then
+  if [[ -n "${LAND_QUEUE:-}" ]]; then
+    echo "Queued: ~/nixos is committed, not switched or pushed. When you want them: land switch · land push ~/nixos"
+  elif offer_switch "Switch to the new ~/nixos now?"; then
     echo; ask "Push ~/nixos?" && git -C "$nixos" push
   fi
 fi
@@ -236,7 +249,7 @@ if (( work == 0 )); then
     git -C "$r" log -3 --reverse --format='  %C(yellow)%h%C(reset) %<(70,trunc)%s %C(dim)(%cr)%C(reset)' --color=always
   done
   echo
-  offer_switch "Switch to ~/nixos as it is?"
+  [[ -n "${LAND_QUEUE:-}" ]] || offer_switch "Switch to ~/nixos as it is?"
 fi
 printf '\n\e[2mDone. Press any key to close.\e[0m'
 read -rsn1 _

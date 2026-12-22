@@ -427,6 +427,8 @@ hl.bind(mainMod .. " + D", function()
     local w = hl.get_active_workspace()
     hl.dispatch(hl.dsp.focus({ workspace = (w and w.windows == 0) and "previous" or "empty" }))
 end, { description = "Ours: Show the desktop picture (again: back)" })
+-- Super+Shift+F: this window full screen, and back.
+hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.fullscreen(), { description = "Ours: Full screen (again: back)" })
 -- Super+Shift+D: give this window a desktop to itself. It moves to the first empty
 -- workspace and you go with it. A window that is already alone stays put.
 hl.bind(mainMod .. " + SHIFT + D", function()
@@ -666,6 +668,20 @@ hl.window_rule({
     float  = true,
     size   = "1000 640",
     center = true,
+})
+
+-- Fortnite (bin/fn): the Epic launcher opens on workspace 9 without taking you there,
+-- and the game gets workspace 10 (Super+0) to itself, full screen.
+hl.window_rule({
+    name      = "epic-launcher",
+    match     = { class = "^EpicGamesLauncher$" },
+    workspace = "9 silent",
+})
+hl.window_rule({
+    name       = "fortnite",
+    match      = { class = "^fortniteclient-win64-shipping\\.exe$" },
+    workspace  = "10",
+    fullscreen = true,
 })
 
 -- Hyprland-run windowrule
