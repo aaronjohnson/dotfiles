@@ -421,6 +421,20 @@ hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("qs ipc call open toggle"), { descrip
 -- Super+A: old-time radio (bin/otr): a tofi menu of shows, then a random episode streamed
 -- from the Internet Archive; `just stop` (or picking another) stops it.
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("~/dotfiles/bin/otr"), { description = "Apps: Old-time radio: pick a show, hear a random episode" })
+-- Super+D: show the desktop picture. Jumps to the first empty workspace; pressed again
+-- there, it goes back to where you were.
+hl.bind(mainMod .. " + D", function()
+    local w = hl.get_active_workspace()
+    hl.dispatch(hl.dsp.focus({ workspace = (w and w.windows == 0) and "previous" or "empty" }))
+end, { description = "Ours: Show the desktop picture (again: back)" })
+-- Super+Shift+D: give this window a desktop to itself. It moves to the first empty
+-- workspace and you go with it. A window that is already alone stays put.
+hl.bind(mainMod .. " + SHIFT + D", function()
+    local w = hl.get_active_workspace()
+    if w and w.windows > 1 then
+        hl.dispatch(hl.dsp.window.move({ workspace = "empty" }))
+    end
+end, { description = "Ours: Give this window a desktop to itself" })
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("wpaperctl next"), { description = "Ours: Next wallpaper" })
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("wpaperctl previous"), { description = "Ours: Previous wallpaper" })
 hl.bind(mainMod .. " + ALT + W", hl.dsp.exec_cmd("~/dotfiles/bin/wall-fav"), { description = "Ours: Flag this wallpaper as a favourite" })
