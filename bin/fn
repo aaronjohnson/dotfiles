@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# fn: start the Epic launcher for a Fortnite graphics test, with Mesa switches set.
+#
+#   fn                  plain: the same as epic-games
+#   fn nrb              INTEL_DEBUG=no-resource-barrier
+#   fn cap              INTEL_DEBUG=capture-all,noccs,nohiz   (a full GPU dump that replays)
+#   fn FLAGS            INTEL_DEBUG=FLAGS, any comma list (see Mesa's docs/envvars.rst)
+#   fn --mesa DIR ...   also use the Vulkan driver of another Mesa build: DIR is its
+#                       store path, the one holding share/vulkan/icd.d/
+#
+# The switches only reach the game if the launcher is started with them, so quit a
+# running launcher first. Each start is noted in ~/nixos/ops/log/fn.log with the
+# kernel, so the runbook can say what was tried when. Runbook: ~/nixos/docs/fortnite-eac.md
+set -euo pipefail
+
+mesa=""
+if [ "${1:-}" = "--mesa" ]; then
+  mesa="${2:?fn --mesa needs a store path}"
+  shift 2
+fi
+case "${1:-}" in
+  "")  flags="" ;;
+  nrb) flags="no-resource-barrier" ;;
+  cap) flags="capture-all,noccs,nohiz" ;;
+  -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+  *)   flags="$1" ;;
+esac
+
+case "$(uname -r)" in
+  *eac*) ;;
+  *) echo "fn: this is not the game boot ($(uname -r)). Fortnite needs: sudo eac-boot" >&2 ;;
+esac
+if pgrep -x EpicGamesLaunch >/dev/null; then
+  echo "fn: the launcher is already running. Quit it first, or the switches will not apply." >&2
+  exit 1
+fi
+
+if [ -n "$mesa" ]; then
+  icd="$mesa/share/vulkan/icd.d/intel_icd.x86_64.json"
+  [ -r "$icd" ] || { echo "fn: no Intel Vulkan driver at $icd" >&2; exit 1; }
+  export VK_DRIVER_FILES="$icd"
+fi
+[ -n "$flags" ] && export INTEL_DEBUG="$flags"
+
+log="$HOME/nixos/ops/log/fn.log"
+mkdir -p "$(dirname "$log")"
+echo "$(date -Is) $(uname -r) INTEL_DEBUG=${flags:-unset} mesa=${mesa:-system}" >>"$log"
+echo "fn: INTEL_DEBUG=${flags:-unset}, driver: ${mesa:-system}"
+exec epic-games
