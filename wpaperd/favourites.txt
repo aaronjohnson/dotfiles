@@ -1,0 +1,4 @@
+# Favourite desktop pictures, flagged by hand. One file name per line, from
+# ~/Pictures/walls/lofi (see lofi.txt). Super+Alt+W flags the picture on screen (bin/wall-fav).
+Fantasy-Japanese-Street.png
+Street-2.png

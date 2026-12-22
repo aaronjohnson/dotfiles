@@ -422,6 +422,7 @@ hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("qs ipc call open toggle"), { descrip
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("~/dotfiles/bin/otr"), { description = "Apps: Old-time radio: pick a show, hear a random episode" })
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("wpaperctl next"), { description = "Ours: Next wallpaper" })
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("wpaperctl previous"), { description = "Ours: Previous wallpaper" })
+hl.bind(mainMod .. " + ALT + W", hl.dsp.exec_cmd("~/dotfiles/bin/wall-fav"), { description = "Ours: Flag this wallpaper as a favourite (again: unflag)" })
 
 -- Alt+C / Alt+V copy and paste in any window (Chromebook/Mac habit). Terminals use
 -- Ctrl+Shift+C/V for copy/paste, since Ctrl+C there means "interrupt".
