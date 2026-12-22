@@ -15,7 +15,11 @@
 # release: publish the GitHub release for the tag in REPO/.git/RELEASE_PENDING (written when
 # Bump tags one), titled and noted from the CHANGELOG (`misra release-notes`).
 # LAND_YES=1 answers every question yes and skips the "press Enter" pauses.
+# Without a terminal on stdin it behaves as if LAND_YES=1 were set: "!land" in Claude Code
+# commits every draft, switches (the polkit password prompt still appears) and pushes ~/nixos.
 set -u
+# No terminal to ask in (Claude Code's "!land", a pipe): typing the command is the yes.
+[[ -t 0 ]] || export LAND_YES="${LAND_YES:-1}"
 notify() {
   [[ -n "${LAND_YES:-}" ]] && return   # the deck shows the result on the tile; no pile of cards
   set -- "$1" "$(date +%H:%M) · $2" "${3:-6000}"   # timestamp every notification
