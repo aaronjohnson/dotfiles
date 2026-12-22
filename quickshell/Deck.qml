@@ -96,6 +96,21 @@ Scope {
     function refresh() { loading = true; statusProc.running = true; }
     function checkSwitch() { switchState = "checking"; switchProc.running = true; }
     // suchi opens on an empty workspace: nothing behind the glass but the wallpaper.
+    // ---- The key passphrase prompt comes first ----
+    // The first signed commit after a boot asks for the signing key's passphrase in an
+    // ordinary window (gcr-prompter). This panel is a full-screen overlay holding the
+    // keyboard, so that window used to open underneath it and the commit looked stuck
+    // (2026-12-21). While the prompt is up the panel steps aside and the prompt gets the
+    // focus. When it closes, the panel is back and the step carries on.
+    readonly property var keyPrompt: {
+        const ts = ToplevelManager.toplevels.values;
+        for (let i = 0; i < ts.length; i++) if (ts[i].appId === "gcr-prompter") return ts[i];
+        return null;
+    }
+    readonly property bool prompting: keyPrompt !== null
+    onPromptingChanged: if (prompting && open) keyPrompt.activate()
+    onOpenChanged: if (prompting && open) keyPrompt.activate()
+
     // Esc goes back to the workspace it was opened from.
     property int returnTo: 0
     function show() {
@@ -425,6 +440,7 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
             WlrLayershell.namespace: "deck"
+            visible: !deck.prompting   // see keyPrompt above
 
             // the laptop panel alone (1440 logical): one side column holding every group,
             // ON DECK down the right, no timeline (each tile carries its own commits), the
