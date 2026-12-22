@@ -11,6 +11,7 @@ if [[ ${1:-} == --notify ]]; then
   # notify-send waits for the click, so it runs detached; the caller carries on
   setsid -f bash -c '
     act=$(notify-send -a login -u critical -A login="Log in" \
+            -h string:x-canonical-private-synchronous:login \
             "$1 needs a login" "Click Log in: \`$2\` in a small window (your browser opens)." 2>/dev/null)
     [[ $act == login ]] && exec "$0" "$2"' "$0" "$what" "$cmd" >/dev/null 2>&1
   exit 0
@@ -23,7 +24,10 @@ exec kitty --class login --title "Log in" -e bash -c "
   $cmd
   status=\$?
   echo
-  if [[ \$status == 0 ]]; then echo 'Logged in. You can close this window (Enter).'
+  if [[ \$status == 0 ]]; then
+    # the needs-a-login card is critical, so it never times out: replace it with one that does
+    notify-send -a login -t 4000 -h string:x-canonical-private-synchronous:login 'Logged in' '$cmd' 2>/dev/null
+    echo 'Logged in. You can close this window (Enter).'
   else echo \"The login exited with status \$status. Enter to close.\"; fi
   read -r _
   qs ipc call deck open >/dev/null 2>&1 || true"
