@@ -75,15 +75,17 @@ fi
 # (Proton's Wayland driver, an experiment). It then sees the real screen, unscaled.
 # "go" anywhere among the words: also start Fortnite itself, through the launcher's own link
 # scheme, so there is no Launch button to press.
+# "bye" with "go": once the game is up, close the launcher. The game keeps running
+# without it (seen 2026-12-22). The wait for the game is capped at three minutes.
 link="com.epicgames.launcher://apps/Fortnite?action=launch&silent=true"
 if [ "$#" -eq 1 ] && [ "$1" = "go" ] && pgrep -x EpicGamesLaunch >/dev/null; then
   # A launcher is already up: hand it the link. It keeps the switches it was started with.
   echo "fn: asking the running launcher to start Fortnite"
   exec epic-games "$link"
 fi
-args=(); way=""; go=""
+args=(); way=""; go=""; bye=""
 for a in "$@"; do
-  case "$a" in way) way=1 ;; go) go=1 ;; *) args+=("$a") ;; esac
+  case "$a" in way) way=1 ;; go) go=1 ;; bye) bye=1 ;; *) args+=("$a") ;; esac
 done
 set -- "${args[@]}"
 [ -n "$way" ] && export PROTON_ENABLE_WAYLAND=1
@@ -110,11 +112,12 @@ case "$(uname -r)" in
 esac
 # The switches only apply to a launcher started with them. So a running launcher is
 # restarted, unless the game itself is up: then stop and say so.
+# The game can be up with no launcher (after "bye", or a launcher closed by hand).
+if running; then
+  echo "fn: Fortnite is running. Quit the game first." >&2
+  exit 1
+fi
 if pid="$(pgrep -x EpicGamesLaunch | head -1)" && [ -n "$pid" ]; then
-  if running; then
-    echo "fn: Fortnite is running. Quit the game first." >&2
-    exit 1
-  fi
   echo "fn: restarting the launcher so the switches apply"
   kill -TERM "$pid"
   for _ in $(seq 1 20); do [ -d "/proc/$pid" ] || break; sleep 0.5; done
@@ -133,5 +136,14 @@ mkdir -p "$(dirname "$log")"
 key="$(tr -d '\r' <"$ini" 2>/dev/null | grep -E '^(sg\.ShadowQuality|sg\.ResolutionQuality|FortAntiAliasingMethod|FrameRateLimit|PreferredFullscreenMode|ResolutionSizeX|ResolutionSizeY)=' | tr '\n' ' ')"
 echo "$(date -Is) $(uname -r) INTEL_DEBUG=${flags:-unset} mesa=${mesa:-system} wayland=${way:-0} go=${go:-0} settings: ${key:-unknown}" >>"$log"
 echo "fn: INTEL_DEBUG=${flags:-unset}, driver: ${mesa:-system}${way:+, Wayland}"
+if [ -n "$go" ] && [ -n "$bye" ]; then
+  (
+    for _ in $(seq 1 180); do running && break; sleep 1; done
+    running || exit 0
+    sleep 20   # let the hand-over of the sign-in finish
+    lp="$(pgrep -x EpicGamesLaunch | head -1)"
+    [ -n "$lp" ] && kill -TERM "$lp"
+  ) >/dev/null 2>&1 &
+fi
 if [ -n "$go" ]; then exec epic-games "$link"; fi
 exec epic-games
