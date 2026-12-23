@@ -17,6 +17,9 @@
 #   fn main nrb         the same, with a switch as well
 #   fn main way         add "way" to any form: the game as a Wayland program (experiment)
 #   fn main go          add "go" to any form: start Fortnite too, no Launch button
+#   fn main go bye      add "bye" to "go": close the launcher once the game is up
+#   fn mesa 26.3.3      the Vulkan driver of a Mesa release built here, to find which
+#                       release first has a fix (~/nixos/ops/mesa-main-driver.sh mesa-26.3.3)
 #   fn go               the launcher is already up: just start Fortnite
 #   fn --mesa DIR ...   the Vulkan driver of any other Mesa build: DIR is its store
 #                       path, the one holding share/vulkan/icd.d/
@@ -97,12 +100,16 @@ if [ "${1:-}" = "--mesa" ]; then
 elif [ "${1:-}" = "main" ]; then
   mesa="$HOME/.local/share/eac-reports/mesa-main-driver"   # built by ~/nixos/ops/mesa-main-driver.sh
   shift
+elif [ "${1:-}" = "mesa" ]; then
+  # A release built by the same script: ~/nixos/ops/mesa-main-driver.sh mesa-26.3.3
+  mesa="$HOME/.local/share/eac-reports/mesa-${2:?fn mesa needs a version, like 26.3.3}-driver"
+  shift 2
 fi
 case "${1:-}" in
   "")  flags="" ;;
   nrb) flags="no-resource-barrier" ;;
   cap) flags="capture-all,noccs,nohiz" ;;
-  -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
+  -h|--help) awk 'NR>1 && /^#/ {print; next} NR>1 {exit}' "$0"; exit 0 ;;
   *)   flags="$1" ;;
 esac
 
