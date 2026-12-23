@@ -671,7 +671,7 @@ hl.window_rule({
 })
 
 -- Fortnite (bin/fn): the Epic launcher opens on workspace 9 without taking you there,
--- and the game gets workspace 10 (Super+0) to itself, full screen.
+-- and the game gets workspace 10 (Super+0) to itself.
 hl.window_rule({
     name      = "epic-launcher",
     match     = { class = "^EpicGamesLauncher$" },
@@ -681,7 +681,8 @@ hl.window_rule({
     name       = "fortnite",
     match      = { class = "^fortniteclient-win64-shipping\\.exe$" },
     workspace  = "10",
-    fullscreen = true,
+    -- No fullscreen here: the game asks for it itself (Window Mode: Windowed Fullscreen).
+    -- Forcing it from this side as well made the window flip in and out.
 })
 
 -- Hyprland-run windowrule

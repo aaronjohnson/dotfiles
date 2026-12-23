@@ -32,7 +32,8 @@ snaps="$HOME/.local/share/fn-settings"
 # bookkeeping lines the game rewrites by itself: left out of comparisons
 noise='^(SubGame|LastTime|LastYear|LastConfirmed|LastUserConfirmed|.*LastSeen|.*Timestamp)'
 clean() { tr -d '\r' <"$1" | grep -Ev "$noise" || true; }
-running() { pgrep -f 'FortniteClient-Win64' >/dev/null; }
+# by process name, not command line: a command line search also matches whoever typed the name
+running() { ps -eo comm= | grep -q '^FortniteClient'; }
 case "${1:-}" in
   save)
     name="${2:-$(date +%m%d-%H%M)}"; mkdir -p "$snaps"   # no name: the date and time
@@ -109,7 +110,7 @@ esac
 # The switches only apply to a launcher started with them. So a running launcher is
 # restarted, unless the game itself is up: then stop and say so.
 if pid="$(pgrep -x EpicGamesLaunch | head -1)" && [ -n "$pid" ]; then
-  if pgrep -f 'FortniteClient-Win64' >/dev/null; then
+  if running; then
     echo "fn: Fortnite is running. Quit the game first." >&2
     exit 1
   fi

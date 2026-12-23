@@ -130,8 +130,13 @@ print(p["mode"], p["plan"], p["tag"] or "-", p["reason"], sep="\t")')
 # Does ~/nixos build to something other than the running system? Builds as the user
 # (no password; usually cached), so a switch that would change nothing isn't offered.
 # 0: different, 1: the same, 2: doesn't build.
+game_boot() { [[ "$(uname -r)" == *eac* ]]; }
+
 needs_switch() {
   local built
+  # The game boot runs another system on purpose, so it always "differs". There is nothing to
+  # switch to from here: say so, and suchi shows no Switch.
+  if game_boot; then echo "Game boot: no switch here."; return 1; fi
   printf '\e[2mbuilding ~/nixos to compare with the running system...\e[0m\n'
   built=$(cd "$nixos" && nix build --no-link --print-out-paths \
     ".#nixosConfigurations.hadron.config.system.build.toplevel" 2>"${XDG_RUNTIME_DIR:-/tmp}/land-build.log") || {
@@ -147,7 +152,7 @@ offer_switch() {
   local prompt="$1" state
   # The game boot refuses a switch (it would put the regular system on the game kernel).
   # Skip the build and the question there; the commit can still be pushed.
-  if [[ "$(uname -r)" == *eac* ]]; then
+  if game_boot; then
     echo "Game boot: no switch here. It will be offered after a normal boot."
     return 0
   fi
@@ -162,6 +167,10 @@ offer_switch() {
 # Switch to ~/nixos, the password asked through polkit.
 switch_nixos() {
   local log="${XDG_RUNTIME_DIR:-/tmp}/nixos-switch.log" gen
+  if game_boot; then
+    echo "Game boot: a switch here would put the regular system on the game kernel. Reboot first."
+    return 1
+  fi
   notify "NixOS switch" "Approve in the password dialog."
   [[ -n "$(git -C "$nixos" status --porcelain 2>/dev/null)" ]] &&
     printf '\e[33mNote: ~/nixos has uncommitted changes; they are included.\e[0m\n'
