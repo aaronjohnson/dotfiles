@@ -54,7 +54,8 @@ case "${1:-}" in
     left="$snaps/$a.ini"; right="${b:+$snaps/$b.ini}"; right="${right:-$ini}"
     [ -r "$left" ] && [ -r "$right" ] || { echo "fn: no such snapshot. See: fn list" >&2; exit 1; }
     echo "< $a    > ${b:-the game now}"
-    diff <(clean "$left") <(clean "$right") | grep -E '^[<>]' || echo "(no differences that matter)"
+    out="$(diff <(clean "$left") <(clean "$right") | grep -E '^[<>]' || true)"
+    echo "${out:-(no differences that matter)}"
     exit 0 ;;
   use)
     name="${2:?fn use NAME}"; [ -r "$snaps/$name.ini" ] || { echo "fn: no snapshot '$name'. See: fn list" >&2; exit 1; }
@@ -130,7 +131,7 @@ fi
 log="$HOME/nixos/ops/log/fn.log"
 mkdir -p "$(dirname "$log")"
 key="$(tr -d '\r' <"$ini" 2>/dev/null | grep -E '^(sg\.ShadowQuality|sg\.ResolutionQuality|FortAntiAliasingMethod|FrameRateLimit|PreferredFullscreenMode|ResolutionSizeX|ResolutionSizeY)=' | tr '\n' ' ')"
-echo "$(date -Is) $(uname -r) INTEL_DEBUG=${flags:-unset} mesa=${mesa:-system} wayland=${way:-0} settings: ${key:-unknown}" >>"$log"
+echo "$(date -Is) $(uname -r) INTEL_DEBUG=${flags:-unset} mesa=${mesa:-system} wayland=${way:-0} go=${go:-0} settings: ${key:-unknown}" >>"$log"
 echo "fn: INTEL_DEBUG=${flags:-unset}, driver: ${mesa:-system}${way:+, Wayland}"
 if [ -n "$go" ]; then exec epic-games "$link"; fi
 exec epic-games
