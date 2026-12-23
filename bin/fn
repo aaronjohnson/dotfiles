@@ -21,6 +21,9 @@
 #   fn mesa 26.3.3      the Vulkan driver of a Mesa release built here, to find which
 #                       release first has a fix (~/nixos/ops/mesa-main-driver.sh mesa-26.3.3)
 #   fn go               the launcher is already up: just start Fortnite
+#   Any start with another driver or a switch asks for root once, a little after the
+#   game is up, to read which driver the game really loaded. The answer is a
+#   notification and a "loaded:" line in the log.
 #   fn --mesa DIR ...   the Vulkan driver of any other Mesa build: DIR is its store
 #                       path, the one holding share/vulkan/icd.d/
 #
@@ -150,6 +153,34 @@ if [ -n "$go" ] && [ -n "$bye" ]; then
     sleep 20   # let the hand-over of the sign-in finish
     lp="$(pgrep -x EpicGamesLaunch | head -1)"
     [ -n "$lp" ] && kill -TERM "$lp"
+  ) >/dev/null 2>&1 &
+fi
+# A test start (another driver, or a switch): read from the running game which Vulkan
+# driver it loaded and which switch reached it, and say so in one line. The game is the
+# child of the anti-cheat wrapper and names itself GameThread; its library list is
+# closed to the user, so this asks for root once (the polkit prompt). The line goes to
+# the log above and to a notification. Waits are capped: 10 min for the game to start
+# (it may wait on the Launch button), 90 s for the driver to load.
+if [ -n "$mesa" ] || [ -n "$flags" ]; then
+  (
+    for _ in $(seq 1 600); do running && break; sleep 1; done
+    running || exit 0
+    game=""
+    for _ in $(seq 1 60); do
+      wrap="$(ps -eo pid=,comm= | awk '$2 ~ /^FortniteClient/ {print $1; exit}')"
+      [ -n "$wrap" ] && game="$(ps -eo pid=,ppid=,comm= | awk -v w="$wrap" '$2 == w && $3 == "GameThread" {print $1; exit}')"
+      [ -n "$game" ] && break; sleep 1
+    done
+    [ -n "$game" ] || { echo "$(date -Is) loaded: game process not found" >>"$log"; exit 0; }
+    got="$(pkexec sh -c '
+      for _ in $(seq 1 90); do
+        d=$(grep -o "/[^ ]*libvulkan_intel[^ ]*" /proc/'"$game"'/maps 2>/dev/null | sort -u | head -1)
+        [ -n "$d" ] && break; sleep 1
+      done
+      e=$(tr "\0" "\n" </proc/'"$game"'/environ 2>/dev/null | grep "^INTEL_DEBUG=" | head -1)
+      echo "driver=${d:-not-loaded} ${e:-INTEL_DEBUG=unset}"' 2>/dev/null || echo "not read (no root)")"
+    echo "$(date -Is) loaded: pid=$game $got" >>"$log"
+    notify-send -a fn "fn: the game loaded" "$got" 2>/dev/null || true
   ) >/dev/null 2>&1 &
 fi
 if [ -n "$go" ]; then exec epic-games "$link"; fi
